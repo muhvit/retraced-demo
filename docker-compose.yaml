@@ -1,0 +1,179 @@
+services:
+  elasticsearch:
+    image: elasticsearch:8.14.3
+    environment:
+      discovery.type: single-node
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+      xpack.security.enabled: "false"
+    ports:
+      - "${ELASTICSEARCH_PORT:-9200}:9200"
+    networks:
+      - retraced
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16.4
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_USER: ${POSTGRES_USER:-retraced}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_DB: ${POSTGRES_DATABASE:-retraced}
+    command: -p 5434
+    ports:
+      - "${POSTGRES_PORT:-5434}:5434"
+    networks:
+      - retraced
+    restart: unless-stopped
+
+  nsqd:
+    image: nsqio/nsq:v1.2.1
+    command: nsqd -log-level ${LOG_LEVEL:-info}
+    ports:
+      - "${NSQD_TCP_PORT:-4150}:4150"
+      - "${NSQD_HTTP_PORT:-4151}:4151"
+    networks:
+      - retraced
+    restart: unless-stopped
+
+  postgres-migration:
+    image: retracedhq/retraced:${RETRACED_IMAGE_TAG:-1.13.1}
+    command: node --enable-source-maps build/src/_db/runner-lite.js pg
+    environment: &retraced-common
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: ${POSTGRES_USER:-retraced}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-password}
+      POSTGRES_DATABASE: ${POSTGRES_DATABASE:-retraced}
+      POSTGRES_PORT: 5434
+      POSTGRES_POOL_SIZE: 10
+      ELASTICSEARCH_NODES: http://elasticsearch:9200
+      NSQD_HOST: nsqd
+      NSQD_TCP_PORT: 4150
+      NSQD_HTTP_PORT: 4151
+      API_BASE_URL_PATH: /auditlog
+      RETRACED_API_BASE: http://localhost:${RETRACED_PORT:-3000}/auditlog
+      ADMIN_ROOT_TOKEN: ${ADMIN_ROOT_TOKEN:-dev}
+      HMAC_SECRET_ADMIN: ${HMAC_SECRET_ADMIN:-demo-admin-secret}
+      HMAC_SECRET_VIEWER: ${HMAC_SECRET_VIEWER:-demo-viewer-secret}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      PG_SEARCH: ${PG_SEARCH:-}
+    depends_on:
+      postgres:
+        condition: service_started
+    networks:
+      - retraced
+    restart: on-failure
+
+  elastic-migration:
+    image: retracedhq/retraced:${RETRACED_IMAGE_TAG:-1.13.1}
+    command: node --enable-source-maps build/src/_db/runner-lite.js es
+    environment: *retraced-common
+    depends_on:
+      elasticsearch:
+        condition: service_started
+    networks:
+      - retraced
+    restart: on-failure
+
+  retraced-bootstrap:
+    image: retracedhq/retraced:${RETRACED_IMAGE_TAG:-1.13.1}
+    command: ./build/src/retracedctl bootstrap --projectName dev --projectId dev --environmentId dev --apiKey dev
+    environment: *retraced-common
+    depends_on:
+      elastic-migration:
+        condition: service_completed_successfully
+    networks:
+      - retraced
+    restart: "no"
+
+  retraced-api:
+    image: retracedhq/retraced:${RETRACED_IMAGE_TAG:-1.13.1}
+    command: node --enable-source-maps build/src/index.js
+    environment: *retraced-common
+    depends_on:
+      nsqd:
+        condition: service_started
+      postgres-migration:
+        condition: service_completed_successfully
+      elastic-migration:
+        condition: service_completed_successfully
+    ports:
+      - "${RETRACED_PORT:-3000}:3000"
+    networks:
+      - retraced
+    restart: unless-stopped
+
+  retraced-processor:
+    image: retracedhq/retraced:${RETRACED_IMAGE_TAG:-1.13.1}
+    command: node --enable-source-maps build/src/_processor/index.js
+    environment: *retraced-common
+    depends_on:
+      nsqd:
+        condition: service_started
+      postgres-migration:
+        condition: service_completed_successfully
+      elastic-migration:
+        condition: service_completed_successfully
+    networks:
+      - retraced
+    restart: unless-stopped
+
+  retraced-cron:
+    image: retracedhq/retraced:${RETRACED_IMAGE_TAG:-1.13.1}
+    command: /usr/local/bin/retraced-auditlog-cron --quiet /crontab
+    environment: *retraced-common
+    depends_on:
+      nsqd:
+        condition: service_started
+      postgres-migration:
+        condition: service_completed_successfully
+    networks:
+      - retraced
+    restart: unless-stopped
+
+  demo-seed:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./demo-ui:/app:ro
+    command: node scripts/seed-demo-data.mjs
+    environment: &demo-common
+      PORT: 4000
+      RETRACED_INTERNAL_ENDPOINT: http://retraced-api:3000/auditlog
+      RETRACED_PUBLIC_BASE_PATH: /auditlog
+      RETRACED_PUBLISHER_PROJECT_ID: ${DEMO_PROJECT_ID:-dev}
+      RETRACED_PUBLISHER_API_KEY: ${DEMO_PUBLISHER_API_KEY:-dev}
+      DEMO_GROUP_ID: ${DEMO_GROUP_ID:-acme-co}
+      DEMO_GROUP_NAME: ${DEMO_GROUP_NAME:-Acme Co}
+      DEMO_VIEWER_ACTOR_ID: ${DEMO_VIEWER_ACTOR_ID:-auditor@acme-co.demo}
+      DEMO_VIEW_LOG_ACTION: ${DEMO_VIEW_LOG_ACTION:-demo.auditlog.view}
+    depends_on:
+      nsqd:
+        condition: service_started
+      retraced-bootstrap:
+        condition: service_completed_successfully
+      retraced-api:
+        condition: service_started
+      retraced-processor:
+        condition: service_started
+    networks:
+      - retraced
+    restart: "no"
+
+  demo-ui:
+    image: node:20-alpine
+    working_dir: /app
+    volumes:
+      - ./demo-ui:/app:ro
+    command: node server.js
+    environment: *demo-common
+    depends_on:
+      demo-seed:
+        condition: service_completed_successfully
+    ports:
+      - "${DEMO_UI_PORT:-4000}:4000"
+    networks:
+      - retraced
+    restart: unless-stopped
+
+networks:
+  retraced:

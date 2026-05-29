@@ -1,0 +1,9 @@
+{
+  "name": "retraced-demo-ui",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "seed": "node scripts/seed-demo-data.mjs"
+  }
+}

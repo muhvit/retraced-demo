@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Retraced Demo</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main class="page-shell">
+      <section class="hero-card">
+        <p class="eyebrow">Retraced Audit Log Proof of Concept</p>
+        <h1>Seeded local audit data, browsed without a local frontend build.</h1>
+        <p class="intro">
+          This demo stack publishes representative audit events into a local Retraced deployment and
+          queries them through Retraced's viewer APIs. Opening the audit log below also creates a
+          read event with the action <code>demo.auditlog.view</code>.
+        </p>
+        <div class="meta-strip">
+          <span>Project: <strong>dev</strong></span>
+          <span>Tenant: <strong id="group-name">Acme Co</strong></span>
+          <span>Mode: <strong>Published Docker Images + Checked-In JS</strong></span>
+        </div>
+      </section>
+
+      <section class="support-grid">
+        <article class="info-card">
+          <h2>Try these searches</h2>
+          <div class="chip-row" id="search-examples"></div>
+          <p class="note">
+            Search supports free text and Retraced field filters such as <code>action:...</code>,
+            <code>actor.id:...</code>, and <code>crud:...</code>.
+          </p>
+        </article>
+
+        <article class="info-card">
+          <h2>What gets seeded</h2>
+          <ul class="seed-list">
+            <li>Login, document, export, settings, and token-rotation events</li>
+            <li>Mixed CRUD values so filters are easy to demonstrate</li>
+            <li>Actors, targets, indexed fields, and non-indexed metadata</li>
+            <li>One shared group so the browser stays focused on a single tenant</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="viewer-card">
+        <div class="viewer-toolbar">
+          <div>
+            <p class="eyebrow">Audit Browser</p>
+            <h2>Audit log timeline</h2>
+          </div>
+          <form id="search-form" class="search-form">
+            <input
+              id="search-input"
+              name="query"
+              type="text"
+              value="crud:c,u,d"
+              placeholder="Try action:document.* or actor.id:sophia.admin@acme-co.demo">
+            <button type="submit">Search</button>
+          </form>
+        </div>
+
+        <div id="status" class="status-box">Connecting to Retraced and preparing a viewer session...</div>
+        <div id="error" class="error-box hidden"></div>
+
+        <div class="table-shell">
+          <table>
+            <thead>
+              <tr>
+                <th>When</th>
+                <th>Action</th>
+                <th>Description</th>
+                <th>Actor</th>
+                <th>Target</th>
+                <th>CRUD</th>
+                <th>Source</th>
+              </tr>
+            </thead>
+            <tbody id="results-body"></tbody>
+          </table>
+        </div>
+
+        <div class="pager">
+          <button id="prev-button" type="button">Newer</button>
+          <p id="pager-label">Waiting for results...</p>
+          <button id="next-button" type="button">Older</button>
+        </div>
+      </section>
+    </main>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

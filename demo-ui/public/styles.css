@@ -1,0 +1,285 @@
+:root {
+  color-scheme: light;
+  --bg: #f3f0e8;
+  --card: #fffdf8;
+  --ink: #1f2933;
+  --muted: #667085;
+  --line: #d7d1c3;
+  --accent: #0f766e;
+  --accent-soft: #d6f0ec;
+  --danger: #c2410c;
+  --danger-soft: #ffedd5;
+  --shadow: 0 24px 60px rgba(38, 37, 34, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: "Segoe UI", "Helvetica Neue", sans-serif;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at top left, rgba(15, 118, 110, 0.14), transparent 28%),
+    linear-gradient(180deg, #f8f4ea 0%, var(--bg) 100%);
+}
+
+button,
+input {
+  font: inherit;
+}
+
+code {
+  font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+}
+
+.page-shell {
+  max-width: 1220px;
+  margin: 0 auto;
+  padding: 32px 20px 48px;
+}
+
+.hero-card,
+.info-card,
+.viewer-card {
+  background: var(--card);
+  border: 1px solid rgba(127, 114, 91, 0.18);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+
+.hero-card {
+  padding: 28px;
+}
+
+.hero-card h1,
+.viewer-card h2,
+.info-card h2 {
+  margin: 0;
+  letter-spacing: -0.03em;
+}
+
+.hero-card h1 {
+  margin-top: 10px;
+  font-size: clamp(2rem, 5vw, 3.3rem);
+  line-height: 1.02;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.intro,
+.note,
+.seed-list,
+.meta-strip,
+.pager,
+.status-box,
+.error-box,
+th,
+td {
+  color: var(--muted);
+}
+
+.intro {
+  max-width: 78ch;
+  margin: 16px 0 0;
+  font-size: 1.04rem;
+  line-height: 1.7;
+}
+
+.meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 22px;
+  margin-top: 18px;
+}
+
+.meta-strip strong {
+  color: var(--ink);
+}
+
+.support-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 18px;
+  margin-top: 18px;
+}
+
+.info-card {
+  padding: 22px;
+}
+
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.query-chip {
+  border: 0;
+  border-radius: 999px;
+  padding: 10px 14px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.query-chip:hover {
+  filter: brightness(0.97);
+}
+
+.seed-list {
+  margin: 16px 0 0;
+  padding-left: 18px;
+  line-height: 1.7;
+}
+
+.viewer-card {
+  margin-top: 18px;
+  padding: 24px;
+}
+
+.viewer-toolbar {
+  display: flex;
+  gap: 18px;
+  align-items: end;
+  justify-content: space-between;
+}
+
+.search-form {
+  display: flex;
+  gap: 10px;
+  width: min(100%, 560px);
+}
+
+.search-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+}
+
+.search-form button,
+.pager button {
+  border: 0;
+  border-radius: 14px;
+  padding: 14px 18px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+}
+
+.pager button[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.status-box,
+.error-box {
+  margin-top: 18px;
+  padding: 14px 16px;
+  border-radius: 14px;
+}
+
+.status-box {
+  background: #edf6ff;
+  color: #155e75;
+}
+
+.error-box {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.table-shell {
+  margin-top: 18px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 900px;
+}
+
+thead {
+  background: #f6f1e6;
+}
+
+th,
+td {
+  padding: 14px 16px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid rgba(215, 209, 195, 0.72);
+}
+
+td {
+  color: var(--ink);
+}
+
+tbody tr:hover {
+  background: rgba(15, 118, 110, 0.04);
+}
+
+.crud-pill {
+  display: inline-block;
+  min-width: 2.4rem;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #efe7d7;
+  text-align: center;
+}
+
+.pager {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 18px;
+}
+
+.empty-state {
+  padding: 28px 18px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.hidden {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .page-shell {
+    padding: 18px 14px 28px;
+  }
+
+  .hero-card,
+  .info-card,
+  .viewer-card {
+    border-radius: 18px;
+  }
+
+  .viewer-toolbar,
+  .search-form,
+  .pager {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pager {
+    text-align: center;
+  }
+}
