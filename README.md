@@ -1,6 +1,19 @@
 # Retraced Demo
 
-A self-contained proof of concept for running [Retraced](https://github.com/retracedhq/retraced) with Docker Compose, seeding sample audit events, and browsing them through a lightweight local UI.
+A self-contained proof of concept for running [Retraced](https://github.com/retracedhq/retraced) on local Kubernetes, seeding sample audit events, and browsing them through a lightweight local UI.
+The primary local developer target is `k3d` through Terragrunt and Terraform. Docker Compose remains available as a secondary path and is clearly marked below where relevant.
+
+## Table Of Contents
+
+- [Architecture At A Glance](#architecture-at-a-glance)
+- [Kubernetes Deployment](#kubernetes-deployment)
+- [Dev Target](#dev-target)
+- [MicroK8s Target](#microk8s-target)
+- [Uninstall](#uninstall)
+- [Docker Compose Only](#docker-compose-only)
+- [Components](#components)
+- [Runtime Flow](#runtime-flow)
+- [Configuration](#configuration)
 
 ## Architecture At A Glance
 
@@ -34,6 +47,123 @@ retraced-api (localhost:3000/auditlog)
         - audit event search index
         - backing store for log queries
 ```
+
+For a bird's-eye architecture view, see [docs/birds-eye-architecture.puml](docs/birds-eye-architecture.puml).
+For Terraform and Terragrunt deployment scaffolding for `k3d` and MicroK8s, see [infra/README.md](infra/README.md).
+For a solution-level diagram of the Terraform and Terragrunt layout, see [docs/deployment-architecture.puml](docs/deployment-architecture.puml).
+
+## Kubernetes Deployment
+
+The repository now includes a Terragrunt-wrapped Terraform module for two Kubernetes targets:
+
+- `dev`
+  - local `k3d` running inside Docker on a developer machine
+- `local-test`
+  - internal MicroK8s running on a dedicated Linux host
+
+The checked-in configuration is prewired so `terragrunt apply` does not require ad hoc environment variables for kubeconfig path escaping or proxy bypass.
+
+### Dev Target
+
+- Cluster config: [infra/k3d/retraced-demo.yaml](infra/k3d/retraced-demo.yaml)
+- Terragrunt target: [infra/environments/dev/terragrunt.hcl](infra/environments/dev/terragrunt.hcl)
+- Runtime diagram: [docs/retraced-k8s-architecture.puml](docs/retraced-k8s-architecture.puml)
+- Solution diagram: [docs/deployment-architecture.puml](docs/deployment-architecture.puml)
+
+Create the cluster once:
+
+```sh
+k3d cluster create --config infra/k3d/retraced-demo.yaml
+```
+
+Deploy it:
+
+```sh
+cd infra/environments/dev
+terragrunt apply
+```
+
+The `dev` target was tested on June 1, 2026 and verified to serve the UI at `http://retraced-demo.localhost`.
+The `k3d` cluster config intentionally keeps the default `k3s` service load balancer enabled so Traefik can actually expose the ingress on host port `80`.
+
+Ingress-exposed endpoints for the dev target:
+
+- `http://retraced-demo.localhost/`
+  - main demo UI
+- `http://retraced-demo.localhost/api/session`
+  - viewer-session bootstrap used by the UI
+- `http://retraced-demo.localhost/auditlog/*`
+  - proxied Retraced API surface used by the UI
+
+The Kubernetes deployment does not expose Postgres, Elasticsearch, or NSQ directly on host ports by default.
+
+Remove the deployment:
+
+```sh
+cd infra/environments/dev
+terragrunt destroy
+```
+
+Delete the local `k3d` cluster when you no longer need it:
+
+```sh
+k3d cluster delete retraced-demo
+```
+
+### MicroK8s Target
+
+- Terragrunt target: [infra/environments/local-test/terragrunt.hcl](infra/environments/local-test/terragrunt.hcl)
+- Detailed notes: [infra/README.md](infra/README.md)
+
+Use the same deployment flow as the dev target, but start in the `local-test` environment directory instead of `dev`.
+Only the environment-specific configuration differs.
+
+Prepare the cluster:
+
+```sh
+microk8s enable dns ingress hostpath-storage
+```
+
+Deploy it:
+
+```sh
+cd infra/environments/local-test
+terragrunt apply
+```
+
+The configured ingress host is `retraced-demo.local-test.internal`, so that hostname must resolve to the MicroK8s node that runs the ingress controller.
+If your MicroK8s ingress class is not `public`, update the target file before applying.
+
+Remove the deployment:
+
+```sh
+cd infra/environments/local-test
+terragrunt destroy
+```
+
+## Uninstall
+
+Use Terragrunt from the target directory to remove Kubernetes resources:
+
+```sh
+cd infra/environments/dev
+terragrunt destroy
+```
+
+```sh
+cd infra/environments/local-test
+terragrunt destroy
+```
+
+For local developer machines using `k3d`, you can also remove the whole cluster:
+
+```sh
+k3d cluster delete retraced-demo
+```
+
+## Docker Compose Only
+
+The sections below this point describe the legacy Docker Compose path rather than the primary Kubernetes dev target.
 
 ## Components
 
@@ -144,7 +274,7 @@ Because of those choices, this setup should not be reused for production or shar
 
 - Docker Desktop or Docker Engine with Compose support
 
-## Quick Start
+## Quick Start (Docker Compose Only)
 
 Copy the example environment file if you want to override ports or credentials:
 
@@ -158,7 +288,7 @@ Then start the demo:
 docker compose up
 ```
 
-## Endpoints
+## Endpoints (Docker Compose Only)
 
 - Demo UI: `http://localhost:4000`
   - This is the actual browser entrypoint.
@@ -171,7 +301,7 @@ docker compose up
 - Elasticsearch: `http://localhost:9200`
 - Postgres: `localhost:5434`
 
-If you want to check that the demo is healthy in a browser, use `http://localhost:4000`, not port `3000`.
+If you want to check that the Docker Compose demo is healthy in a browser, use `http://localhost:4000`, not port `3000`.
 
 ## What To Try In The UI
 
@@ -184,7 +314,7 @@ The demo page suggests a few searches, but these are good first checks:
 
 The lightweight UI is intentionally dependency-free and focused on the demo use case: seeded data, quick search, and simple pagination.
 
-## Useful Commands
+## Useful Commands (Docker Compose Only)
 
 Start in the background:
 

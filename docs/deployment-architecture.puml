@@ -1,0 +1,91 @@
+@startuml
+title Terraform and Terragrunt Deployment Architecture
+
+left to right direction
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam defaultFontName Courier
+
+actor "Operator" as operator
+
+rectangle "Repository" as repo {
+  artifact "README.md" as readme
+  artifact "docs/retraced-k8s-architecture.puml" as runtime_puml
+  artifact "docs/terraform-terragrunt-solution-architecture.puml" as solution_puml
+
+  frame "Terragrunt Layer" as tg {
+    artifact "infra/root.hcl" as root_hcl
+    artifact "infra/environments/dev/terragrunt.hcl" as dev_tg
+    artifact "infra/environments/local-test/terragrunt.hcl" as local_test_tg
+  }
+
+  frame "Terraform Layer" as tf {
+    artifact "infra/terraform/modules/retraced-demo/*.tf" as tf_module
+  }
+
+  artifact "infra/k3d/retraced-demo.yaml" as k3d_cfg
+}
+
+node "Workstation" as workstation {
+  component "terragrunt apply" as terragrunt_apply
+  component "Terraform Kubernetes Provider" as k8s_provider
+}
+
+cloud "k3d Cluster\nlocal Docker-based Kubernetes" as k3d_cluster {
+  component "Namespace retraced-demo-dev" as k3d_ns
+}
+
+cloud "MicroK8s Cluster\ninternal Linux host" as microk8s_cluster {
+  component "Namespace retraced-demo-local-test" as microk8s_ns
+}
+
+frame "Runtime Stack" as runtime {
+  component "demo-ui" as demo_ui
+  component "retraced-api" as retraced_api
+  component "retraced-processor" as retraced_processor
+  component "retraced-cron" as retraced_cron
+  database "postgres" as postgres
+  queue "nsqd" as nsqd
+  database "elasticsearch" as elasticsearch
+  component "bootstrap and migration jobs" as jobs
+}
+
+operator --> readme : follow deployment docs
+readme --> solution_puml : solution view
+readme --> runtime_puml : runtime view
+
+operator --> k3d_cfg : create dev cluster once
+operator --> terragrunt_apply : run from target env dir
+terragrunt_apply --> dev_tg : dev target
+terragrunt_apply --> local_test_tg : local-test target
+dev_tg --> root_hcl : shared inputs and state
+local_test_tg --> root_hcl : shared inputs and state
+root_hcl --> tf_module : module inputs\nUI file ConfigMap payload
+terragrunt_apply --> k8s_provider : init and apply
+k8s_provider --> tf_module : evaluate resources
+
+k8s_provider --> k3d_cluster : apply dev resources
+k8s_provider --> microk8s_cluster : apply local-test resources
+
+k3d_ns --> runtime
+microk8s_ns --> runtime
+
+retraced_api --> postgres
+retraced_api --> nsqd
+retraced_api --> elasticsearch
+retraced_processor --> nsqd
+retraced_processor --> elasticsearch
+jobs --> postgres
+jobs --> elasticsearch
+
+legend right
+  |= Area |= Purpose |
+  | Terragrunt | Chooses target cluster, context, ingress host, storage class, replicas |
+  | Terraform module | Defines Kubernetes resources for the full demo stack |
+  | k3d target | Local developer environment on Docker |
+  | MicroK8s target | Internal shared test environment on Linux |
+  | Runtime diagram | See docs/retraced-k8s-architecture.puml for service-level flow |
+endlegend
+
+@enduml

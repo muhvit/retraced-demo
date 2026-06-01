@@ -1,0 +1,79 @@
+@startuml
+title Retraced Demo Bird's-Eye Architecture
+
+left to right direction
+skinparam shadowing false
+skinparam componentStyle rectangle
+skinparam packageStyle rectangle
+skinparam defaultFontName Courier
+
+actor "Developer or Auditor" as user
+
+cloud "Browser" as browser
+
+frame "Entry Layer" as entry {
+  component "Ingress\nretraced-demo.localhost\nor internal DNS host" as ingress
+  component "demo-ui\nlightweight local frontend" as demo_ui
+}
+
+frame "Retraced Platform" as platform {
+  component "retraced-api\npublisher and viewer APIs" as retraced_api
+  queue "nsqd\nevent handoff" as nsqd
+  component "retraced-processor\nnormalization and indexing" as retraced_processor
+  component "retraced-cron\nscheduled maintenance" as retraced_cron
+}
+
+frame "Data Layer" as data {
+  database "Postgres\nrelational app state" as postgres
+  database "Elasticsearch\nsearchable audit events" as elasticsearch
+}
+
+frame "Bootstrap and Demo Data" as setup {
+  component "migrations" as migrations
+  component "bootstrap job" as bootstrap
+  component "demo seed job" as demo_seed
+}
+
+frame "Provisioning Options" as provisioning {
+  component "Terragrunt + Terraform\npreferred local Kubernetes path" as tg_tf
+  component "Docker Compose\nlegacy local path" as compose
+}
+
+user --> browser : browse audit log
+browser --> ingress : HTTP
+ingress --> demo_ui : serve UI and session bootstrap
+demo_ui --> retraced_api : /auditlog/* calls
+
+retraced_api --> postgres : metadata, tokens, sessions
+retraced_api --> nsqd : enqueue raw events
+retraced_api --> elasticsearch : query indexed events
+
+retraced_processor --> nsqd : consume events
+retraced_processor --> elasticsearch : write searchable records
+retraced_cron --> postgres : maintenance tasks
+
+migrations --> postgres
+migrations --> elasticsearch
+bootstrap --> retraced_api : initialize demo project and publisher key
+demo_seed --> retraced_api : publish sample events
+
+tg_tf --> entry
+tg_tf --> platform
+tg_tf --> data
+tg_tf --> setup
+
+compose --> entry
+compose --> platform
+compose --> data
+compose --> setup
+
+legend right
+  |= Area |= Role |
+  | Entry Layer | Exposes the UI and receives browser traffic |
+  | Retraced Platform | Accepts events and serves viewer queries |
+  | Data Layer | Stores relational state and searchable audit records |
+  | Bootstrap and Demo Data | Makes the demo usable immediately after deployment |
+  | Provisioning Options | Kubernetes is primary; Docker Compose remains secondary |
+endlegend
+
+@enduml
