@@ -414,191 +414,245 @@ resource "kubernetes_stateful_set_v1" "nsqd" {
   }
 }
 
-resource "kubernetes_job_v1" "postgres_migration" {
+resource "kubernetes_manifest" "postgres_migration" {
   depends_on = [
     kubernetes_stateful_set_v1.postgres,
   ]
 
-  wait_for_completion = true
+  computed_fields = [
+    "spec.selector",
+    "spec.template.metadata.labels",
+  ]
 
-  metadata {
-    name      = local.names.postgres_migration
-    namespace = kubernetes_namespace_v1.this.metadata[0].name
-    labels    = merge(local.base_labels, { app = local.names.postgres_migration })
-  }
-
-  spec {
-    backoff_limit              = 3
-    ttl_seconds_after_finished = 300
-
-    template {
-      metadata {
-        labels = merge(local.base_labels, { app = local.names.postgres_migration })
-      }
-
-      spec {
-        restart_policy = "OnFailure"
-
-        init_container {
-          name              = "wait-for-postgres"
-          image             = var.busybox_image
-          image_pull_policy = var.image_pull_policy
-          command           = ["sh", "-c", local.wait_for_postgres]
+  manifest = {
+    apiVersion = "batch/v1"
+    kind       = "Job"
+    metadata = {
+      name      = local.names.postgres_migration
+      namespace = kubernetes_namespace_v1.this.metadata[0].name
+      labels    = merge(local.base_labels, { app = local.names.postgres_migration })
+    }
+    spec = {
+      backoffLimit            = 3
+      ttlSecondsAfterFinished = 300
+      template = {
+        metadata = {
+          labels = merge(local.base_labels, { app = local.names.postgres_migration })
         }
-
-        container {
-          name              = "postgres-migration"
-          image             = local.retraced_image
-          image_pull_policy = var.image_pull_policy
-          command           = ["node", "--enable-source-maps", "build/src/_db/runner-lite.js", "pg"]
-
-          env_from {
-            config_map_ref {
-              name = kubernetes_config_map_v1.retraced_config.metadata[0].name
+        spec = {
+          restartPolicy = "OnFailure"
+          initContainers = [
+            {
+              name            = "wait-for-postgres"
+              image           = var.busybox_image
+              imagePullPolicy = var.image_pull_policy
+              command         = ["sh", "-c", local.wait_for_postgres]
             }
-          }
-
-          env_from {
-            secret_ref {
-              name = kubernetes_secret_v1.retraced_secret.metadata[0].name
+          ]
+          containers = [
+            {
+              name            = "postgres-migration"
+              image           = local.retraced_image
+              imagePullPolicy = var.image_pull_policy
+              command         = ["node", "--enable-source-maps", "build/src/_db/runner-lite.js", "pg"]
+              envFrom = [
+                {
+                  configMapRef = {
+                    name = kubernetes_config_map_v1.retraced_config.metadata[0].name
+                  }
+                },
+                {
+                  secretRef = {
+                    name = kubernetes_secret_v1.retraced_secret.metadata[0].name
+                  }
+                },
+              ]
             }
-          }
+          ]
         }
       }
     }
   }
+
+  wait {
+    condition {
+      type   = "Complete"
+      status = "True"
+    }
+  }
+
+  timeouts {
+    create = "10m"
+    update = "10m"
+  }
 }
 
-resource "kubernetes_job_v1" "elastic_migration" {
+resource "kubernetes_manifest" "elastic_migration" {
   depends_on = [
     kubernetes_stateful_set_v1.elasticsearch,
   ]
 
-  wait_for_completion = true
+  computed_fields = [
+    "spec.selector",
+    "spec.template.metadata.labels",
+  ]
 
-  metadata {
-    name      = local.names.elastic_migration
-    namespace = kubernetes_namespace_v1.this.metadata[0].name
-    labels    = merge(local.base_labels, { app = local.names.elastic_migration })
-  }
-
-  spec {
-    backoff_limit              = 3
-    ttl_seconds_after_finished = 300
-
-    template {
-      metadata {
-        labels = merge(local.base_labels, { app = local.names.elastic_migration })
-      }
-
-      spec {
-        restart_policy = "OnFailure"
-
-        init_container {
-          name              = "wait-for-elasticsearch"
-          image             = var.busybox_image
-          image_pull_policy = var.image_pull_policy
-          command           = ["sh", "-c", local.wait_for_elasticsearch]
+  manifest = {
+    apiVersion = "batch/v1"
+    kind       = "Job"
+    metadata = {
+      name      = local.names.elastic_migration
+      namespace = kubernetes_namespace_v1.this.metadata[0].name
+      labels    = merge(local.base_labels, { app = local.names.elastic_migration })
+    }
+    spec = {
+      backoffLimit            = 3
+      ttlSecondsAfterFinished = 300
+      template = {
+        metadata = {
+          labels = merge(local.base_labels, { app = local.names.elastic_migration })
         }
-
-        container {
-          name              = "elastic-migration"
-          image             = local.retraced_image
-          image_pull_policy = var.image_pull_policy
-          command           = ["node", "--enable-source-maps", "build/src/_db/runner-lite.js", "es"]
-
-          env_from {
-            config_map_ref {
-              name = kubernetes_config_map_v1.retraced_config.metadata[0].name
+        spec = {
+          restartPolicy = "OnFailure"
+          initContainers = [
+            {
+              name            = "wait-for-elasticsearch"
+              image           = var.busybox_image
+              imagePullPolicy = var.image_pull_policy
+              command         = ["sh", "-c", local.wait_for_elasticsearch]
             }
-          }
-
-          env_from {
-            secret_ref {
-              name = kubernetes_secret_v1.retraced_secret.metadata[0].name
+          ]
+          containers = [
+            {
+              name            = "elastic-migration"
+              image           = local.retraced_image
+              imagePullPolicy = var.image_pull_policy
+              command         = ["node", "--enable-source-maps", "build/src/_db/runner-lite.js", "es"]
+              envFrom = [
+                {
+                  configMapRef = {
+                    name = kubernetes_config_map_v1.retraced_config.metadata[0].name
+                  }
+                },
+                {
+                  secretRef = {
+                    name = kubernetes_secret_v1.retraced_secret.metadata[0].name
+                  }
+                },
+              ]
             }
-          }
+          ]
         }
       }
     }
+  }
+
+  wait {
+    condition {
+      type   = "Complete"
+      status = "True"
+    }
+  }
+
+  timeouts {
+    create = "10m"
+    update = "10m"
   }
 }
 
-resource "kubernetes_job_v1" "retraced_bootstrap" {
+resource "kubernetes_manifest" "retraced_bootstrap" {
   depends_on = [
-    kubernetes_job_v1.postgres_migration,
-    kubernetes_job_v1.elastic_migration,
+    kubernetes_manifest.postgres_migration,
+    kubernetes_manifest.elastic_migration,
   ]
 
-  wait_for_completion = true
+  computed_fields = [
+    "spec.selector",
+    "spec.template.metadata.labels",
+  ]
 
-  metadata {
-    name      = local.names.retraced_bootstrap
-    namespace = kubernetes_namespace_v1.this.metadata[0].name
-    labels    = merge(local.base_labels, { app = local.names.retraced_bootstrap })
-  }
-
-  spec {
-    backoff_limit              = 3
-    ttl_seconds_after_finished = 300
-
-    template {
-      metadata {
-        labels = merge(local.base_labels, { app = local.names.retraced_bootstrap })
-      }
-
-      spec {
-        restart_policy = "OnFailure"
-
-        init_container {
-          name              = "wait-for-core"
-          image             = var.busybox_image
-          image_pull_policy = var.image_pull_policy
-          command = [
-            "sh",
-            "-c",
-            "${local.wait_for_postgres}\n${local.wait_for_elasticsearch}",
-          ]
+  manifest = {
+    apiVersion = "batch/v1"
+    kind       = "Job"
+    metadata = {
+      name      = local.names.retraced_bootstrap
+      namespace = kubernetes_namespace_v1.this.metadata[0].name
+      labels    = merge(local.base_labels, { app = local.names.retraced_bootstrap })
+    }
+    spec = {
+      backoffLimit            = 3
+      ttlSecondsAfterFinished = 300
+      template = {
+        metadata = {
+          labels = merge(local.base_labels, { app = local.names.retraced_bootstrap })
         }
-
-        container {
-          name              = "retraced-bootstrap"
-          image             = local.retraced_image
-          image_pull_policy = var.image_pull_policy
-          command = [
-            "./build/src/retracedctl",
-            "bootstrap",
-            "--projectName",
-            var.demo_project_name,
-            "--projectId",
-            var.demo_project_id,
-            "--environmentId",
-            var.demo_project_id,
-            "--apiKey",
-            var.demo_publisher_api_key,
+        spec = {
+          restartPolicy = "OnFailure"
+          initContainers = [
+            {
+              name            = "wait-for-core"
+              image           = var.busybox_image
+              imagePullPolicy = var.image_pull_policy
+              command = [
+                "sh",
+                "-c",
+                "${local.wait_for_postgres}\n${local.wait_for_elasticsearch}",
+              ]
+            }
           ]
-
-          env_from {
-            config_map_ref {
-              name = kubernetes_config_map_v1.retraced_config.metadata[0].name
+          containers = [
+            {
+              name            = "retraced-bootstrap"
+              image           = local.retraced_image
+              imagePullPolicy = var.image_pull_policy
+              command = [
+                "./build/src/retracedctl",
+                "bootstrap",
+                "--projectName",
+                var.demo_project_name,
+                "--projectId",
+                var.demo_project_id,
+                "--environmentId",
+                var.demo_project_id,
+                "--apiKey",
+                var.demo_publisher_api_key,
+              ]
+              envFrom = [
+                {
+                  configMapRef = {
+                    name = kubernetes_config_map_v1.retraced_config.metadata[0].name
+                  }
+                },
+                {
+                  secretRef = {
+                    name = kubernetes_secret_v1.retraced_secret.metadata[0].name
+                  }
+                },
+              ]
             }
-          }
-
-          env_from {
-            secret_ref {
-              name = kubernetes_secret_v1.retraced_secret.metadata[0].name
-            }
-          }
+          ]
         }
       }
     }
+  }
+
+  wait {
+    condition {
+      type   = "Complete"
+      status = "True"
+    }
+  }
+
+  timeouts {
+    create = "10m"
+    update = "10m"
   }
 }
 
 resource "kubernetes_deployment_v1" "retraced_api" {
   depends_on = [
-    kubernetes_job_v1.postgres_migration,
-    kubernetes_job_v1.elastic_migration,
+    kubernetes_manifest.postgres_migration,
+    kubernetes_manifest.elastic_migration,
   ]
 
   wait_for_rollout = true
@@ -685,8 +739,8 @@ resource "kubernetes_deployment_v1" "retraced_api" {
 
 resource "kubernetes_deployment_v1" "retraced_processor" {
   depends_on = [
-    kubernetes_job_v1.postgres_migration,
-    kubernetes_job_v1.elastic_migration,
+    kubernetes_manifest.postgres_migration,
+    kubernetes_manifest.elastic_migration,
   ]
 
   wait_for_rollout = true
@@ -748,7 +802,7 @@ resource "kubernetes_deployment_v1" "retraced_processor" {
 
 resource "kubernetes_deployment_v1" "retraced_cron" {
   depends_on = [
-    kubernetes_job_v1.postgres_migration,
+    kubernetes_manifest.postgres_migration,
   ]
 
   wait_for_rollout = true
@@ -808,89 +862,107 @@ resource "kubernetes_deployment_v1" "retraced_cron" {
   }
 }
 
-resource "kubernetes_job_v1" "demo_seed" {
+resource "kubernetes_manifest" "demo_seed" {
   count = var.enable_demo_seed_job ? 1 : 0
 
   depends_on = [
-    kubernetes_job_v1.retraced_bootstrap,
+    kubernetes_manifest.retraced_bootstrap,
     kubernetes_deployment_v1.retraced_api,
     kubernetes_deployment_v1.retraced_processor,
   ]
 
-  wait_for_completion = true
+  computed_fields = [
+    "spec.selector",
+    "spec.template.metadata.labels",
+  ]
 
-  metadata {
-    name      = local.names.demo_seed
-    namespace = kubernetes_namespace_v1.this.metadata[0].name
-    labels    = merge(local.base_labels, { app = local.names.demo_seed })
-  }
-
-  spec {
-    backoff_limit              = 3
-    ttl_seconds_after_finished = 300
-
-    template {
-      metadata {
-        labels = merge(local.base_labels, { app = local.names.demo_seed })
-      }
-
-      spec {
-        restart_policy = "OnFailure"
-
-        init_container {
-          name              = "wait-for-retraced-api"
-          image             = var.busybox_image
-          image_pull_policy = var.image_pull_policy
-          command           = ["sh", "-c", local.wait_for_retraced_api]
+  manifest = {
+    apiVersion = "batch/v1"
+    kind       = "Job"
+    metadata = {
+      name      = local.names.demo_seed
+      namespace = kubernetes_namespace_v1.this.metadata[0].name
+      labels    = merge(local.base_labels, { app = local.names.demo_seed })
+    }
+    spec = {
+      backoffLimit            = 3
+      ttlSecondsAfterFinished = 300
+      template = {
+        metadata = {
+          labels = merge(local.base_labels, { app = local.names.demo_seed })
         }
-
-        container {
-          name              = "demo-seed"
-          image             = var.demo_ui_image
-          image_pull_policy = var.image_pull_policy
-          working_dir       = "/app"
-          command           = ["node", "scripts/seed-demo-data.mjs"]
-
-          env_from {
-            config_map_ref {
-              name = kubernetes_config_map_v1.demo_config.metadata[0].name
+        spec = {
+          restartPolicy = "OnFailure"
+          initContainers = [
+            {
+              name            = "wait-for-retraced-api"
+              image           = var.busybox_image
+              imagePullPolicy = var.image_pull_policy
+              command         = ["sh", "-c", local.wait_for_retraced_api]
             }
-          }
-
-          volume_mount {
-            name       = "demo-ui-files"
-            mount_path = "/app/server.js"
-            sub_path   = "server.js"
-          }
-
-          volume_mount {
-            name       = "demo-ui-files"
-            mount_path = "/app/lib/retraced-demo.mjs"
-            sub_path   = "lib.retraced-demo.mjs"
-          }
-
-          volume_mount {
-            name       = "demo-ui-files"
-            mount_path = "/app/scripts/seed-demo-data.mjs"
-            sub_path   = "scripts.seed-demo-data.mjs"
-          }
-        }
-
-        volume {
-          name = "demo-ui-files"
-
-          config_map {
-            name = kubernetes_config_map_v1.demo_ui_files.metadata[0].name
-          }
+          ]
+          containers = [
+            {
+              name            = "demo-seed"
+              image           = var.demo_ui_image
+              imagePullPolicy = var.image_pull_policy
+              workingDir      = "/app"
+              command         = ["node", "scripts/seed-demo-data.mjs"]
+              envFrom = [
+                {
+                  configMapRef = {
+                    name = kubernetes_config_map_v1.demo_config.metadata[0].name
+                  }
+                }
+              ]
+              volumeMounts = [
+                {
+                  name      = "demo-ui-files"
+                  mountPath = "/app/server.js"
+                  subPath   = "server.js"
+                },
+                {
+                  name      = "demo-ui-files"
+                  mountPath = "/app/lib/retraced-demo.mjs"
+                  subPath   = "lib.retraced-demo.mjs"
+                },
+                {
+                  name      = "demo-ui-files"
+                  mountPath = "/app/scripts/seed-demo-data.mjs"
+                  subPath   = "scripts.seed-demo-data.mjs"
+                },
+              ]
+            }
+          ]
+          volumes = [
+            {
+              name = "demo-ui-files"
+              configMap = {
+                name = kubernetes_config_map_v1.demo_ui_files.metadata[0].name
+              }
+            }
+          ]
         }
       }
     }
+  }
+
+  wait {
+    condition {
+      type   = "Complete"
+      status = "True"
+    }
+  }
+
+  timeouts {
+    create = "10m"
+    update = "10m"
   }
 }
 
 resource "kubernetes_deployment_v1" "demo_ui" {
   depends_on = [
-    kubernetes_job_v1.retraced_bootstrap,
+    kubernetes_manifest.retraced_bootstrap,
     kubernetes_deployment_v1.retraced_api,
   ]
 
