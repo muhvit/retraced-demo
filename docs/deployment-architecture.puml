@@ -47,7 +47,7 @@ frame "Runtime Stack" as runtime {
   component "retraced-cron" as retraced_cron
   database "postgres" as postgres
   queue "nsqd" as nsqd
-  database "elasticsearch" as elasticsearch
+  database "opensearch" as opensearch
   component "bootstrap and migration jobs" as jobs
 }
 
@@ -73,11 +73,11 @@ microk8s_ns --> runtime
 
 retraced_api --> postgres
 retraced_api --> nsqd
-retraced_api --> elasticsearch
+retraced_api --> opensearch
 retraced_processor --> nsqd
-retraced_processor --> elasticsearch
+retraced_processor --> opensearch
 jobs --> postgres
-jobs --> elasticsearch
+jobs --> opensearch
 
 legend right
   |= Area |= Purpose |

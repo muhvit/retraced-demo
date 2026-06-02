@@ -39,7 +39,7 @@ The module translates the Docker Compose setup into Kubernetes resources:
 
 - `StatefulSet`
   - `postgres`
-  - `elasticsearch`
+  - `opensearch`
   - `nsqd`
 - `Deployment`
   - `retraced-api`
@@ -48,7 +48,7 @@ The module translates the Docker Compose setup into Kubernetes resources:
   - `demo-ui`
 - `Job`
   - `postgres-migration`
-  - `elastic-migration`
+  - `opensearch-migration`
   - `retraced-bootstrap`
   - `demo-seed`
 - `Service`
@@ -176,4 +176,4 @@ k3d cluster delete retraced-demo
 - The demo keeps the same development-friendly secrets as the Docker Compose setup. Replace them before sharing beyond trusted internal use.
 - `demo-ui`, `retraced-api`, and `retraced-processor` are the main horizontal scale targets.
 - `retraced-cron`, bootstrap, and migration jobs are intentionally single-instance.
-- `postgres`, `elasticsearch`, and `nsqd` are stateful and should be scaled with cluster-aware strategies rather than by blindly increasing replicas.
+- `postgres`, `opensearch`, and `nsqd` are stateful and should be scaled with cluster-aware strategies rather than by blindly increasing replicas.

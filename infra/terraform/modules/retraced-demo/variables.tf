@@ -147,8 +147,8 @@ variable "postgres_storage_size" {
   default     = "8Gi"
 }
 
-variable "elasticsearch_storage_size" {
-  description = "Requested Elasticsearch PVC size."
+variable "opensearch_storage_size" {
+  description = "Requested OpenSearch PVC size."
   type        = string
   default     = "10Gi"
 }

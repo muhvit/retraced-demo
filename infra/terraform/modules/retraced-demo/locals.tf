@@ -3,22 +3,22 @@ locals {
   retraced_image = "retracedhq/retraced:${var.retraced_image_tag}"
 
   names = {
-    postgres           = "postgres"
-    elasticsearch      = "elasticsearch"
-    nsqd               = "nsqd"
-    retraced_api       = "retraced-api"
-    retraced_processor = "retraced-processor"
-    retraced_cron      = "retraced-cron"
-    retraced_bootstrap = "retraced-bootstrap"
-    postgres_migration = "postgres-migration"
-    elastic_migration  = "elastic-migration"
-    demo_seed          = "demo-seed"
-    demo_ui            = "demo-ui"
-    demo_ui_files      = "demo-ui-files"
-    retraced_config    = "retraced-config"
-    demo_config        = "demo-config"
-    retraced_secret    = "retraced-secret"
-    ingress            = "demo-ui"
+    postgres             = "postgres"
+    opensearch           = "opensearch"
+    nsqd                 = "nsqd"
+    retraced_api         = "retraced-api"
+    retraced_processor   = "retraced-processor"
+    retraced_cron        = "retraced-cron"
+    retraced_bootstrap   = "retraced-bootstrap"
+    postgres_migration   = "postgres-migration"
+    opensearch_migration = "opensearch-migration"
+    demo_seed            = "demo-seed"
+    demo_ui              = "demo-ui"
+    demo_ui_files        = "demo-ui-files"
+    retraced_config      = "retraced-config"
+    demo_config          = "demo-config"
+    retraced_secret      = "retraced-secret"
+    ingress              = "demo-ui"
   }
 
   base_labels = {
@@ -36,7 +36,7 @@ locals {
     POSTGRES_DATABASE   = var.postgres_database
     POSTGRES_PORT       = "5434"
     POSTGRES_POOL_SIZE  = "10"
-    ELASTICSEARCH_NODES = "http://${local.names.elasticsearch}:9200"
+    ELASTICSEARCH_NODES = "http://${local.names.opensearch}:9200"
     NSQD_HOST           = local.names.nsqd
     NSQD_TCP_PORT       = "4150"
     NSQD_HTTP_PORT      = "4151"
@@ -65,9 +65,9 @@ locals {
     done
   EOT
 
-  wait_for_elasticsearch = <<-EOT
-    until nc -z ${local.names.elasticsearch} 9200; do
-      echo waiting for elasticsearch;
+  wait_for_opensearch = <<-EOT
+    until nc -z ${local.names.opensearch} 9200; do
+      echo waiting for opensearch;
       sleep 2;
     done
   EOT

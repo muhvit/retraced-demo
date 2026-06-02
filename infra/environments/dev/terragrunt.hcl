@@ -7,14 +7,14 @@ terraform {
   extra_arguments "kube_no_proxy" {
     commands = ["init", "validate", "plan", "apply", "destroy", "refresh", "import", "output"]
     env_vars = {
-      NO_PROXY   = local.no_proxy
-      no_proxy   = local.no_proxy
-      HTTP_PROXY = ""
+      NO_PROXY    = local.no_proxy
+      no_proxy    = local.no_proxy
+      HTTP_PROXY  = ""
       HTTPS_PROXY = ""
-      ALL_PROXY  = ""
-      http_proxy = ""
+      ALL_PROXY   = ""
+      http_proxy  = ""
       https_proxy = ""
-      all_proxy  = ""
+      all_proxy   = ""
     }
   }
 }

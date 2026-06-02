@@ -75,18 +75,18 @@ resource "kubernetes_service_v1" "postgres" {
   }
 }
 
-resource "kubernetes_service_v1" "elasticsearch" {
+resource "kubernetes_service_v1" "opensearch" {
   metadata {
-    name      = local.names.elasticsearch
+    name      = local.names.opensearch
     namespace = kubernetes_namespace_v1.this.metadata[0].name
-    labels    = merge(local.base_labels, { app = local.names.elasticsearch })
+    labels    = merge(local.base_labels, { app = local.names.opensearch })
   }
 
   spec {
     cluster_ip = "None"
 
     selector = {
-      app = local.names.elasticsearch
+      app = local.names.opensearch
     }
 
     port {
@@ -255,32 +255,36 @@ resource "kubernetes_stateful_set_v1" "postgres" {
   }
 }
 
-resource "kubernetes_stateful_set_v1" "elasticsearch" {
+resource "kubernetes_stateful_set_v1" "opensearch" {
   metadata {
-    name      = local.names.elasticsearch
+    name      = local.names.opensearch
     namespace = kubernetes_namespace_v1.this.metadata[0].name
-    labels    = merge(local.base_labels, { app = local.names.elasticsearch })
+    labels    = merge(local.base_labels, { app = local.names.opensearch })
   }
 
   spec {
-    service_name = kubernetes_service_v1.elasticsearch.metadata[0].name
+    service_name = kubernetes_service_v1.opensearch.metadata[0].name
     replicas     = 1
 
     selector {
       match_labels = {
-        app = local.names.elasticsearch
+        app = local.names.opensearch
       }
     }
 
     template {
       metadata {
-        labels = merge(local.base_labels, { app = local.names.elasticsearch })
+        labels = merge(local.base_labels, { app = local.names.opensearch })
       }
 
       spec {
+        security_context {
+          fs_group = 1000
+        }
+
         container {
-          name              = "elasticsearch"
-          image             = "elasticsearch:8.14.3"
+          name              = "opensearch"
+          image             = "opensearchproject/opensearch:2.19.1"
           image_pull_policy = var.image_pull_policy
 
           env {
@@ -289,13 +293,18 @@ resource "kubernetes_stateful_set_v1" "elasticsearch" {
           }
 
           env {
-            name  = "ES_JAVA_OPTS"
+            name  = "OPENSEARCH_JAVA_OPTS"
             value = "-Xms512m -Xmx512m"
           }
 
           env {
-            name  = "xpack.security.enabled"
-            value = "false"
+            name  = "DISABLE_INSTALL_DEMO_CONFIG"
+            value = "true"
+          }
+
+          env {
+            name  = "DISABLE_SECURITY_PLUGIN"
+            value = "true"
           }
 
           port {
@@ -305,7 +314,7 @@ resource "kubernetes_stateful_set_v1" "elasticsearch" {
 
           volume_mount {
             name       = "data"
-            mount_path = "/usr/share/elasticsearch/data"
+            mount_path = "/usr/share/opensearch/data"
           }
 
           readiness_probe {
@@ -331,7 +340,7 @@ resource "kubernetes_stateful_set_v1" "elasticsearch" {
 
         resources {
           requests = {
-            storage = var.elasticsearch_storage_size
+            storage = var.opensearch_storage_size
           }
         }
       }
@@ -487,9 +496,9 @@ resource "kubernetes_manifest" "postgres_migration" {
   }
 }
 
-resource "kubernetes_manifest" "elastic_migration" {
+resource "kubernetes_manifest" "opensearch_migration" {
   depends_on = [
-    kubernetes_stateful_set_v1.elasticsearch,
+    kubernetes_stateful_set_v1.opensearch,
   ]
 
   computed_fields = [
@@ -501,30 +510,30 @@ resource "kubernetes_manifest" "elastic_migration" {
     apiVersion = "batch/v1"
     kind       = "Job"
     metadata = {
-      name      = local.names.elastic_migration
+      name      = local.names.opensearch_migration
       namespace = kubernetes_namespace_v1.this.metadata[0].name
-      labels    = merge(local.base_labels, { app = local.names.elastic_migration })
+      labels    = merge(local.base_labels, { app = local.names.opensearch_migration })
     }
     spec = {
       backoffLimit            = 3
       ttlSecondsAfterFinished = 300
       template = {
         metadata = {
-          labels = merge(local.base_labels, { app = local.names.elastic_migration })
+          labels = merge(local.base_labels, { app = local.names.opensearch_migration })
         }
         spec = {
           restartPolicy = "OnFailure"
           initContainers = [
             {
-              name            = "wait-for-elasticsearch"
+              name            = "wait-for-opensearch"
               image           = var.busybox_image
               imagePullPolicy = var.image_pull_policy
-              command         = ["sh", "-c", local.wait_for_elasticsearch]
+              command         = ["sh", "-c", local.wait_for_opensearch]
             }
           ]
           containers = [
             {
-              name            = "elastic-migration"
+              name            = "opensearch-migration"
               image           = local.retraced_image
               imagePullPolicy = var.image_pull_policy
               command         = ["node", "--enable-source-maps", "build/src/_db/runner-lite.js", "es"]
@@ -563,7 +572,7 @@ resource "kubernetes_manifest" "elastic_migration" {
 resource "kubernetes_manifest" "retraced_bootstrap" {
   depends_on = [
     kubernetes_manifest.postgres_migration,
-    kubernetes_manifest.elastic_migration,
+    kubernetes_manifest.opensearch_migration,
   ]
 
   computed_fields = [
@@ -596,7 +605,7 @@ resource "kubernetes_manifest" "retraced_bootstrap" {
               command = [
                 "sh",
                 "-c",
-                "${local.wait_for_postgres}\n${local.wait_for_elasticsearch}",
+                "${local.wait_for_postgres}\n${local.wait_for_opensearch}",
               ]
             }
           ]
@@ -652,7 +661,7 @@ resource "kubernetes_manifest" "retraced_bootstrap" {
 resource "kubernetes_deployment_v1" "retraced_api" {
   depends_on = [
     kubernetes_manifest.postgres_migration,
-    kubernetes_manifest.elastic_migration,
+    kubernetes_manifest.opensearch_migration,
   ]
 
   wait_for_rollout = true
@@ -685,7 +694,7 @@ resource "kubernetes_deployment_v1" "retraced_api" {
           command = [
             "sh",
             "-c",
-            "${local.wait_for_postgres}\n${local.wait_for_elasticsearch}\n${local.wait_for_nsqd}",
+            "${local.wait_for_postgres}\n${local.wait_for_opensearch}\n${local.wait_for_nsqd}",
           ]
         }
 
@@ -740,7 +749,7 @@ resource "kubernetes_deployment_v1" "retraced_api" {
 resource "kubernetes_deployment_v1" "retraced_processor" {
   depends_on = [
     kubernetes_manifest.postgres_migration,
-    kubernetes_manifest.elastic_migration,
+    kubernetes_manifest.opensearch_migration,
   ]
 
   wait_for_rollout = true
@@ -773,7 +782,7 @@ resource "kubernetes_deployment_v1" "retraced_processor" {
           command = [
             "sh",
             "-c",
-            "${local.wait_for_postgres}\n${local.wait_for_elasticsearch}\n${local.wait_for_nsqd}",
+            "${local.wait_for_postgres}\n${local.wait_for_opensearch}\n${local.wait_for_nsqd}",
           ]
         }
 

@@ -25,7 +25,7 @@ frame "Retraced Platform" as platform {
 
 frame "Data Layer" as data {
   database "Postgres\nrelational app state" as postgres
-  database "Elasticsearch\nsearchable audit events" as elasticsearch
+  database "OpenSearch\nsearchable audit events" as opensearch
 }
 
 frame "Bootstrap and Demo Data" as setup {
@@ -46,14 +46,14 @@ demo_ui --> retraced_api : /auditlog/* calls
 
 retraced_api --> postgres : metadata, tokens, sessions
 retraced_api --> nsqd : enqueue raw events
-retraced_api --> elasticsearch : query indexed events
+retraced_api --> opensearch : query indexed events
 
 retraced_processor --> nsqd : consume events
-retraced_processor --> elasticsearch : write searchable records
+retraced_processor --> opensearch : write searchable records
 retraced_cron --> postgres : maintenance tasks
 
 migrations --> postgres
-migrations --> elasticsearch
+migrations --> opensearch
 bootstrap --> retraced_api : initialize demo project and publisher key
 demo_seed --> retraced_api : publish sample events
 

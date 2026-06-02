@@ -43,7 +43,7 @@ retraced-api (localhost:3000/auditlog)
   |     - normalizes queued events
   |     - writes searchable event data
   |
-  +--> elasticsearch
+  +--> opensearch
         - audit event search index
         - backing store for log queries
 ```
@@ -95,7 +95,7 @@ Ingress-exposed endpoints for the dev target:
 - `http://retraced-demo.localhost/auditlog/*`
   - proxied Retraced API surface used by the UI
 
-The Kubernetes deployment does not expose Postgres, Elasticsearch, or NSQ directly on host ports by default.
+The Kubernetes deployment does not expose Postgres, OpenSearch, or NSQ directly on host ports by default.
 
 Remove the deployment:
 
@@ -163,7 +163,8 @@ k3d cluster delete retraced-demo
 
 ## Docker Compose Only
 
-The sections below this point describe the legacy Docker Compose path rather than the primary Kubernetes dev target.
+The sections below this point describe the lightweight Docker Compose path rather than the primary Kubernetes dev target.
+Note, the endpoint urls differ from the ones listed above.
 
 ## Components
 
@@ -193,7 +194,7 @@ The sections below this point describe the legacy Docker Compose path rather tha
   - Primary relational datastore for Retraced application data.
   - Holds project/environment metadata, tokens, sessions, and other structured state needed by the API.
 
-- `elasticsearch`
+- `opensearch`
   - Search-oriented datastore for audit events.
   - Holds the indexed event documents used by viewer GraphQL search and filtering.
 
@@ -201,8 +202,8 @@ The sections below this point describe the legacy Docker Compose path rather tha
   - Internal queue between the synchronous API layer and asynchronous processing layer.
   - Decouples event ingestion from indexing.
 
-- `postgres-migration`, `elastic-migration`
-  - One-shot schema/index setup jobs for Postgres and Elasticsearch.
+- `postgres-migration`, `opensearch-migration`
+  - One-shot schema/index setup jobs for Postgres and OpenSearch.
 
 - `retraced-bootstrap`
   - One-shot initialization job that creates the demo `dev` project/environment and publisher key.
@@ -211,8 +212,8 @@ The sections below this point describe the legacy Docker Compose path rather tha
 
 When you start the stack it will:
 
-1. Start Postgres, Elasticsearch, and NSQ.
-2. Run Postgres and Elasticsearch migration jobs.
+1. Start Postgres, OpenSearch, and NSQ.
+2. Run Postgres and OpenSearch migration jobs.
 3. Bootstrap a `dev` project with a publisher API key of `dev`.
 4. Start the Retraced API, processor, and cron services.
 5. Publish a handful of realistic audit events for a sample tenant called `Acme Co`.
@@ -227,7 +228,7 @@ The demo uses two different storage modes because Retraced itself is split into 
 - Postgres stores relational application data.
   - This is the system of record for structured Retraced state such as project metadata, environment metadata, viewer/session state, and supporting application records.
 
-- Elasticsearch stores searchable audit event documents.
+- OpenSearch stores searchable audit event documents.
   - This is optimized for retrieval, filtering, and text-style search over audit events.
   - The UI's audit log queries ultimately read from this index.
 
@@ -246,13 +247,14 @@ What is protected in this demo:
   - Admin and viewer token signing use `HMAC_SECRET_ADMIN` and `HMAC_SECRET_VIEWER`.
 
 - Internal service-to-service communication mostly happens on the private Docker network.
-  - Containers resolve each other by service name such as `postgres`, `elasticsearch`, and `nsqd`.
+  - Containers resolve each other by service name such as `postgres`, `opensearch`, and `nsqd`.
 
 What is not hardened in this demo:
 
-- Elasticsearch security is explicitly disabled.
-  - `xpack.security.enabled: "false"`
-  - No Elasticsearch authentication is configured in this compose file.
+- OpenSearch security is explicitly disabled for local development.
+  - `DISABLE_SECURITY_PLUGIN: "true"`
+  - `DISABLE_INSTALL_DEMO_CONFIG: "true"`
+  - No OpenSearch authentication is configured in this compose file.
 
 - HTTP is used instead of HTTPS.
   - The Retraced API logs indicate it serves plain HTTP because no TLS certificate or key is configured.
@@ -261,11 +263,11 @@ What is not hardened in this demo:
   - Examples include `POSTGRES_PASSWORD=password`, `ADMIN_ROOT_TOKEN=dev`, and demo HMAC secrets.
 
 - Data-at-rest encryption is not configured by this repository.
-  - The compose file does not enable Postgres encryption, Elasticsearch encryption, or disk-level encryption.
+  - The compose file does not enable Postgres encryption, OpenSearch encryption, or disk-level encryption.
   - Persistence relies on Docker-managed container storage/volumes and whatever protection the host machine provides.
 
 - Published ports are for local demo convenience.
-  - Postgres, Elasticsearch, NSQ, the Retraced API, and the demo UI are exposed on host ports.
+  - Postgres, OpenSearch, NSQ, the Retraced API, and the demo UI are exposed on host ports.
   - You should assume anything bound this way is only appropriate for a trusted local machine.
 
 Because of those choices, this setup should not be reused for production or shared environments without adding real secret management, TLS, tighter network exposure, stronger credentials, and datastore security controls.
@@ -298,7 +300,7 @@ docker compose up
   - Visiting `http://localhost:3000/auditlog` directly may return an empty `200` response.
   - That blank response is expected and does not mean the stack is broken.
 
-- Elasticsearch: `http://localhost:9200`
+- OpenSearch: `http://localhost:9200`
 - Postgres: `localhost:5434`
 
 If you want to check that the Docker Compose demo is healthy in a browser, use `http://localhost:4000`, not port `3000`.
@@ -360,7 +362,7 @@ The root `.env.example` file exposes the main knobs:
 - `POSTGRES_PORT`
 - `RETRACED_PORT`
 - `DEMO_UI_PORT`
-- `ELASTICSEARCH_PORT`
+- `OPENSEARCH_PORT`
 - `NSQD_TCP_PORT`
 - `NSQD_HTTP_PORT`
 - `DEMO_PROJECT_ID`
@@ -376,3 +378,4 @@ The defaults are intentionally development-friendly and should not be reused for
 
 - This repository pins Retraced to `1.13.1` to stay aligned with the upstream image-based local setup I inspected while building the demo.
 - The compose layout mirrors the upstream local Docker setup, but replaces app-specific build steps with published images plus checked-in JavaScript so there is no `npm install` during `docker compose up`.
+- Retraced still expects the compatibility setting `ELASTICSEARCH_NODES`, so this repository points that variable at the `opensearch` service.
